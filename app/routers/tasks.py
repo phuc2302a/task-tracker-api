@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from app.repository import TaskRepository
-from app.schemas import TaskCreate, TaskResponse, TaskStatus, TaskUpdate
+from app.schemas import TaskCreate, TaskListResponse, TaskResponse, TaskStatus, TaskUpdate
 
 router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
 
@@ -20,13 +20,16 @@ def create_task(
     return repo.create(payload)
 
 
-@router.get("", response_model=list[TaskResponse])
+@router.get("", response_model=TaskListResponse)
 def list_tasks(
     task_status: TaskStatus | None = None,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     repo: TaskRepository = Depends(get_repository),
-) -> list[TaskResponse]:
-    """List tasks, optionally filtered by status."""
-    return repo.list_all(status=task_status)
+) -> TaskListResponse:
+    """List tasks with optional status filtering and pagination."""
+    items, total = repo.list_all(status=task_status, limit=limit, offset=offset)
+    return TaskListResponse(items=items, total=total, limit=limit, offset=offset)
 
 
 @router.get("/{task_id}", response_model=TaskResponse)

@@ -81,17 +81,26 @@ class TaskRepository:
             row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
         return _row_to_task(row)
 
-    def list_all(self, status: TaskStatus | None = None) -> list[TaskResponse]:
-        """List all tasks, optionally filtered by status."""
+    def list_all(
+        self,
+        status: TaskStatus | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[TaskResponse], int]:
+        """Return a page of tasks and the total matching count."""
+        where_clause = " WHERE status = ?" if status is not None else ""
+        filter_params: tuple[object, ...] = (status.value,) if status is not None else ()
         with self._connect() as conn:
-            if status is not None:
-                rows = conn.execute(
-                    "SELECT * FROM tasks WHERE status = ? ORDER BY id DESC",
-                    (status.value,),
-                ).fetchall()
-            else:
-                rows = conn.execute("SELECT * FROM tasks ORDER BY id DESC").fetchall()
-        return [_row_to_task(row) for row in rows]
+            total_row = conn.execute(
+                f"SELECT COUNT(*) FROM tasks{where_clause}",
+                filter_params,
+            ).fetchone()
+            total = int(total_row[0]) if total_row is not None else 0
+            rows = conn.execute(
+                f"SELECT * FROM tasks{where_clause} ORDER BY id DESC LIMIT ? OFFSET ?",
+                (*filter_params, limit, offset),
+            ).fetchall()
+        return [_row_to_task(row) for row in rows], total
 
     def get_by_id(self, task_id: int) -> TaskResponse | None:
         """Fetch a single task by ID, or None if missing."""

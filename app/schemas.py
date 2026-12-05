@@ -38,3 +38,12 @@ class TaskResponse(BaseModel):
     is_daily_habit: bool
     created_at: str
     updated_at: str
+
+
+class TaskListResponse(BaseModel):
+    """Paginated response wrapper for listing tasks."""
+
+    items: list[TaskResponse]
+    total: int
+    limit: int
+    offset: int
